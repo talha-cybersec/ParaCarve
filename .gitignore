@@ -1,0 +1,31 @@
+# build output
+build/
+*.o
+*.a
+*.so
+*.out
+paracarve-*
+
+# disk images and recovered data (never commit)
+images/
+out/
+*.dd
+*.img
+*.raw
+*.E01
+*.iso
+
+# benchmark scratch
+bench/tmp/
+
+# editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# python
+__pycache__/
+*.pyc
+.venv/

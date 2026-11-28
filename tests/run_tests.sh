@@ -25,7 +25,8 @@ python3 tools/eval.py "$T/test.truth.json" "$T/out/report.json" \
 
 echo "[3] carving without gap carving (-G)"
 $BIN -q -n -G -i "$T/test.dd" -o "$T/outG" > /dev/null
-python3 tools/eval.py "$T/test.truth.json" "$T/outG/report.json" --require-precision 1.0 | head -1
+python3 tools/eval.py "$T/test.truth.json" "$T/outG/report.json" --require-precision 1.0 > "$T/evalG.txt"
+head -1 "$T/evalG.txt"
 
 echo "[4] determinism"
 $BIN -q -n -i "$T/test.dd" -o "$T/out2" > /dev/null

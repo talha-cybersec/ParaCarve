@@ -43,7 +43,8 @@ for S in $SIZES; do
   fi
   OUT=out/bench_${S}
   rm -rf "$OUT"; $BIN -q -i "$IMG" -o "$OUT" > /dev/null          # warm-up
-  python3 tools/eval.py "$TRUTH" "$OUT/report.json" --json "$RES/accuracy_${S}.json" | head -1
+  python3 tools/eval.py "$TRUTH" "$OUT/report.json" --json "$RES/accuracy_${S}.json" > "$RES/accuracy_${S}.txt" || true
+  head -1 "$RES/accuracy_${S}.txt"
   for r in $(seq 1 "$RUNS"); do
     rm -rf "$OUT"
     line=$($BIN -q -i "$IMG" -o "$OUT" | grep '^PC_TIMING' | sed 's/^PC_TIMING //')

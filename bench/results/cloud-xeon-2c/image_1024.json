@@ -1,0 +1,1 @@
+{"image": "bench_1024.dd", "size": 1073741824, "block": 4096, "seed": 1024, "frag_rate": 0.2, "files": 2628, "per_type": {"jpeg": 947, "png": 519, "gif": 250, "pdf": 409, "zip": 503}, "file_bytes": 591862215, "filler_bytes": 476332032, "fragmented": 297}

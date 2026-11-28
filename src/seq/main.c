@@ -4,7 +4,7 @@
  * each stage. This is the correctness reference and the T_seq used for
  * speedup S = T_seq / T_par in later phases.
  *
- * usage: paracarve-seq -i IMAGE [-o OUTDIR] [-n] [-G] [-b BLOCK] [-q]
+ * usage: paracarve-seq -i IMAGE [-o OUTDIR] [-n] [-G] [-b BLOCK] [-q] [-P CSV]
  */
 #include <getopt.h>
 #include <stdio.h>
@@ -18,25 +18,26 @@
 static void usage(void)
 {
     fprintf(stderr,
-            "usage: paracarve-seq -i IMAGE [-o OUTDIR] [-n] [-G] [-b BLOCK] [-q]\n"
+            "usage: paracarve-seq -i IMAGE [-o OUTDIR] [-n] [-G] [-b BLOCK] [-q] [-P CSV]\n"
             "  -i IMAGE   raw disk image (dd format)\n"
             "  -o OUTDIR  output directory (default: out)\n"
             "  -n         do not write recovered files (hash and report only)\n"
             "  -G         disable bifragment gap carving\n"
             "  -b BLOCK   block size in bytes (default 4096)\n"
-            "  -q         quiet (only the PC_TIMING line)\n");
+            "  -q         quiet (only the PC_TIMING line)\n"
+            "  -P CSV     write per-candidate validate/gap times (load-balance study)\n");
     exit(2);
 }
 
 int main(int argc, char **argv)
 {
-    const char *in = NULL, *outdir = "out";
+    const char *in = NULL, *outdir = "out", *prof = NULL;
     int quiet = 0;
     carve_opts_t opt;
     carve_opts_default(&opt);
 
     int ch;
-    while ((ch = getopt(argc, argv, "i:o:nGb:qh")) != -1) {
+    while ((ch = getopt(argc, argv, "i:o:nGb:qP:h")) != -1) {
         switch (ch) {
         case 'i': in = optarg; break;
         case 'o': outdir = optarg; break;
@@ -44,6 +45,7 @@ int main(int argc, char **argv)
         case 'G': opt.gap_carving = 0; break;
         case 'b': opt.block = strtoull(optarg, NULL, 10); break;
         case 'q': quiet = 1; break;
+        case 'P': prof = optarg; break;
         default: usage();
         }
     }
@@ -99,14 +101,22 @@ int main(int argc, char **argv)
 
     /* 4. validate each candidate as a contiguous file */
     t = pc_now();
-    for (size_t i = 0; i < cands.n; i++) validate_candidate(&img, &pdf_footers, &cands.v[i]);
+    double *tv = prof ? pc_xcalloc(cands.n, sizeof *tv) : NULL;
+    double *tg = prof ? pc_xcalloc(cands.n, sizeof *tg) : NULL;
+    for (size_t i = 0; i < cands.n; i++) {
+        double t1 = prof ? pc_now() : 0;
+        validate_candidate(&img, &pdf_footers, &cands.v[i]);
+        if (prof) tv[i] = pc_now() - t1;
+    }
     S.t.validate = pc_now() - t;
 
     /* 5. bifragment gap carving for the ones that failed */
     t = pc_now();
     if (opt.gap_carving)
         for (size_t i = 0; i < cands.n; i++) {
+            double t1 = prof ? pc_now() : 0;
             gapcarve_candidate(&img, &opt, &cands.v[i]);
+            if (prof) tg[i] = pc_now() - t1;
             S.gap_configs += cands.v[i].configs;
         }
     S.t.gap = pc_now() - t;
@@ -158,6 +168,18 @@ int main(int argc, char **argv)
         printf("  report         : %s\n", path);
     }
     print_timing_line(stdout, &S);
+
+    if (prof) {
+        FILE *pf = fopen(prof, "w");
+        if (!pf) pc_die("cannot write %s", prof);
+        fprintf(pf, "offset,type,status,configs,validate_s,gap_s\n");
+        for (size_t i = 0; i < cands.n; i++)
+            fprintf(pf, "%llu,%s,%d,%u,%.9f,%.9f\n", (unsigned long long)cands.v[i].start,
+                    FT[cands.v[i].type].name, cands.v[i].status, cands.v[i].configs, tv[i], tg[i]);
+        fclose(pf);
+        free(tv);
+        free(tg);
+    }
 
     free(emap);
     free(cands.v);

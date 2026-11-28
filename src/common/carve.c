@@ -201,7 +201,9 @@ void gapcarve_candidate(const image_t *img, const carve_opts_t *o, cand_t *c)
     if (c->weak) return; /* e.g. progressive JPEG: cannot verify a reassembly */
     if (c->err < B) return;
 
-    uint64_t emax = (c->start + c->err) / B * B;
+    /* +1: a decoder may report the error one byte early, when the byte
+     * before the split is 0xFF and it had to look at the next byte. */
+    uint64_t emax = (c->start + c->err + 1) / B * B;
     uint64_t back = (uint64_t)o->max_back * B;
     uint64_t emin = emax > back ? emax - back : 0;
 

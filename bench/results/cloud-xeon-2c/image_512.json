@@ -1,1 +1,0 @@
-{"image": "bench_512.dd", "size": 536870912, "block": 4096, "seed": 512, "frag_rate": 0.2, "files": 1287, "per_type": {"jpeg": 468, "png": 259, "gif": 128, "pdf": 199, "zip": 233}, "file_bytes": 286887107, "filler_bytes": 247226368, "fragmented": 124}

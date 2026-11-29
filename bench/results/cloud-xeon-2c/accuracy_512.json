@@ -1,14 +1,14 @@
 {
  "truth_files": 1287,
- "reported": 1284,
- "true_pos": 1284,
+ "reported": 1287,
+ "true_pos": 1287,
  "false_pos": 0,
- "false_neg": 3,
+ "false_neg": 0,
  "precision": 1.0,
- "recall": 0.9976689976689976,
+ "recall": 1.0,
  "fragmented_truth": 124,
- "fragmented_recovered": 121,
- "fragmented_recall": 0.9758064516129032,
+ "fragmented_recovered": 124,
+ "fragmented_recall": 1.0,
  "by_type": {
   "gif": {
    "truth": 128,
@@ -16,7 +16,7 @@
   },
   "jpeg": {
    "truth": 468,
-   "recovered_ok": 465
+   "recovered_ok": 468
   },
   "pdf": {
    "truth": 199,

@@ -1,1 +1,0 @@
-{"image": "bench_256.dd", "size": 268435456, "block": 4096, "seed": 256, "frag_rate": 0.2, "files": 605, "per_type": {"jpeg": 194, "png": 136, "gif": 67, "pdf": 80, "zip": 128}, "file_bytes": 152328247, "filler_bytes": 114827264, "fragmented": 65}

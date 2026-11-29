@@ -416,17 +416,20 @@ static vres_t jpeg_walk(const view_t *v, jstate_t *js)
         int hi = vget(v, p), lo = vget(v, p + 1);
         if (hi < 0 || lo < 0) { r.err = n; r.truncated = 1; return r; }
         uint64_t seglen = (uint64_t)hi << 8 | (uint64_t)lo;
-        if (seglen < 2) { r.err = p; return r; }
+        if (seglen < 2) { r.err = p + 2; return r; }
         if (p + seglen > n) { r.err = n; r.truncated = 1; return r; }
         uint64_t body = p + 2, blen = seglen - 2;
 
+        /* err must be an UPPER bound on where the damage is (gap carving
+         * searches split points at or before it): a bad segment body may be
+         * damaged anywhere up to its end, so report the segment end. */
         if (m == 0xC4) {
-            if (parse_dht(v, body, blen, js) != 0) { r.err = p; return r; }
+            if (parse_dht(v, body, blen, js) != 0) { r.err = p + seglen; return r; }
         } else if (m == 0xDD) {
-            if (blen < 2) { r.err = p; return r; }
+            if (blen < 2) { r.err = p + seglen; return r; }
             js->ri = vget(v, body) << 8 | vget(v, body + 1);
         } else if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
-            if (js->sof || parse_sof(v, body, blen, m, js) != 0) { r.err = p; return r; }
+            if (js->sof || parse_sof(v, body, blen, m, js) != 0) { r.err = p + seglen; return r; }
         }
         p += seglen;
         if (m != 0xDA) continue;

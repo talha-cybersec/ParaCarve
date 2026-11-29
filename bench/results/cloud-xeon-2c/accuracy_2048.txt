@@ -1,7 +1,6 @@
-truth=5200 reported=5199 TP=5199 FP=0 FN=1 precision=1.0000 recall=0.9998 fragmented=572/573
+truth=5200 reported=5200 TP=5200 FP=0 FN=0 precision=1.0000 recall=1.0000 fragmented=573/573
   gif   523/523
-  jpeg  1801/1802
+  jpeg  1802/1802
   pdf   823/823
   png   1033/1033
   zip   1019/1019
-  missed (first 5): [('jpeg', 1)] [('jpeg', ((201158656, 12288), (201179136, 93059)))]

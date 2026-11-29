@@ -54,24 +54,79 @@ docs/            phase reports (docs/phase0 = Scope Pack)
 
 ## Target hardware
 
-Team laptops: Intel Core i5 (7th gen, 4 hardware threads) with NVIDIA GeForce 920MX; MPI runs on up to 3 team laptops over a local network, or several ranks on one laptop. Test images: 0.5–8 GB.
+Team laptops: Intel Core i5 (7th gen) with NVIDIA GeForce 920MX; MPI runs on up to 3 team laptops over a local network, or several ranks on one laptop. Test images: 0.25–8 GB.
 
-## Build (planned)
+## Build and run (Phase 1: sequential baseline)
 
-Requirements: Linux (Ubuntu or WSL2), GCC ≥ 9 with OpenMP, OpenMPI, CUDA Toolkit (for `cuda`), Make, Python 3 (for image generation and plots).
+### 1. Requirements
 
-```bash
-sudo apt install build-essential libopenmpi-dev openmpi-bin python3
-make            # builds seq, omp, pipeline, mpi
-make test       # checks every version against the sequential output
-```
-
-Example (planned CLI):
+Linux (Ubuntu 22.04/24.04) or **WSL2 on Windows**:
 
 ```bash
-./paracarve-omp -t 8 -i images/test16g.dd -o out/
-mpirun -np 4 ./paracarve-mpi -i images/test16g.dd -o out/
+sudo apt update
+sudo apt install build-essential git python3 python3-numpy python3-pil python3-reportlab python3-matplotlib
 ```
+
+(Later phases also need `libopenmpi-dev openmpi-bin` and the CUDA Toolkit.)
+
+### 2. Build
+
+```bash
+git clone https://github.com/talha-cybersec/ParaCarve.git
+cd ParaCarve
+make            # -> build/paracarve-seq
+make test       # generates a 64 MB test image and checks 100 % precision/recall
+```
+
+### 3. Make a test disk image
+
+```bash
+python3 tools/imagegen/imagegen.py --size-mb 512 --seed 1 --frag-rate 0.2 \
+        --out images/test512.dd --truth images/test512.truth.json
+```
+
+`--frag-rate` = fraction of JPEG/PNG files split into two fragments. The first run also builds a cached pool of 200 synthetic files (~1 minute).
+
+### 4. Carve it
+
+```bash
+./build/paracarve-seq -i images/test512.dd -o out/test512
+```
+
+| Option | Meaning |
+|---|---|
+| `-i IMAGE` | raw (dd) disk image to carve |
+| `-o OUTDIR` | output folder (default `out`) |
+| `-n` | do not write recovered files (hash + report only) |
+| `-G` | disable bifragment gap carving |
+| `-b BLOCK` | block size in bytes (default 4096) |
+| `-q` | quiet: print only the machine-readable `PC_TIMING` line |
+
+Output: recovered files in `OUTDIR/<type>/<offset>.<ext>`, `OUTDIR/report.json` (every file with offset, fragments, length, SHA-256; statistics; per-stage timings) and `OUTDIR/entropy.bin` (one byte per 4 KiB block, entropy × 255/8).
+
+### 5. Score against ground truth
+
+```bash
+python3 tools/eval.py images/test512.truth.json out/test512/report.json
+```
+
+### 6. Reproduce the baseline timings
+
+```bash
+bench/run_baseline.sh my-laptop 256 512 1024 2048     # RUNS=5 by default
+python3 bench/plot_baseline.py bench/results/my-laptop
+```
+
+## How the sequential carver works
+
+1. **Scan**: one Aho–Corasick automaton holds all signatures; every byte of the image costs one table lookup.
+2. **Pair**: headers become candidates; PDF headers are paired with following `%%EOF` footers.
+3. **Validate**: each candidate's structure is walked from its header. JPEGs are validated by **actually decoding the Huffman data** (baseline and progressive), PNGs by checking **every chunk CRC-32**, GIF/ZIP/PDF by their block / directory / xref structure.
+4. **Gap carving**: a JPEG/PNG that was valid up to some point and then broke is assumed split in two; split points (block boundaries before the error) and gap sizes are tried until the reassembled file validates.
+5. **Filter**: detections inside an already-recovered file are dropped.
+6. **Extract**: SHA-256 of each file, file written to disk.
+7. **Entropy**: Shannon entropy of every 4 KiB block (flags compressed/encrypted regions).
+8. **Report**: JSON report.
 
 ## Test data and ethics
 
@@ -84,4 +139,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and tag strategy.
 | Phase | Tag | Status |
 |---|---|---|
 | Phase 0 — Scope & Strategy | `phase-0` | ✅ submitted |
-| Next phases | `phase-1`, … | — |
+| Phase 1 — Sequential Baseline | `phase-1` | ✅ submitted |
+| Phase 2 — Parallel versions | `phase-2` | — |

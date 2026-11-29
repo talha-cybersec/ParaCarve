@@ -29,3 +29,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 .venv/
+
+# generated test data
+tests/tmp/
+tools/imagegen/.pool/

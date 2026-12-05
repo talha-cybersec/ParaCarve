@@ -191,41 +191,74 @@ void validate_candidate(const image_t *img, const u64vec_t *pdf_footers, cand_t 
  * Each configuration is an independent validation: this is the CPU-heavy,
  * embarrassingly parallel part of the problem.
  * Only attempted when the validator can check the data strongly (PNG CRCs,
- * baseline-JPEG Huffman decoding): a weak check would accept wrong splices. */
+ * JPEG Huffman decoding): a weak check would accept wrong splices. */
 
-void gapcarve_candidate(const image_t *img, const carve_opts_t *o, cand_t *c)
+/* The search space of one candidate, numbered k = 0, 1, 2, ... in the
+ * sequential search order: k = i * max_gap + (g - 1), where split point
+ * e_i = emax - i*B (going back from the error) and gap g = 1..max_gap.
+ * Returns the number of indices (0 = candidate not eligible). */
+uint64_t gap_space(const image_t *img, const carve_opts_t *o, const cand_t *c, uint64_t *emax_out)
 {
     const ftinfo_t *ti = &FT[c->type];
     const uint64_t B = o->block;
-    if (c->status != ST_FAILED || !ti->fragmentable || !c->progressed || c->truncated) return;
-    if (c->weak) return; /* e.g. progressive JPEG: cannot verify a reassembly */
-    if (c->err < B) return;
+    (void)img;
+    if (c->status != ST_FAILED || !ti->fragmentable || !c->progressed || c->truncated) return 0;
+    if (c->weak) return 0;           /* e.g. arithmetic JPEG: cannot verify a reassembly */
+    if (c->err < B) return 0;
 
     /* +1: a decoder may report the error one byte early, when the byte
      * before the split is 0xFF and it had to look at the next byte. */
     uint64_t emax = (c->start + c->err + 1) / B * B;
     uint64_t back = (uint64_t)o->max_back * B;
     uint64_t emin = emax > back ? emax - back : 0;
+    uint64_t lo = emin > c->start + 1 ? emin : c->start + 1;   /* e > start, e >= emin */
+    if (emax < lo) return 0;
+    uint64_t ne = (emax - lo) / B + 1;
+    *emax_out = emax;
+    return ne * (uint64_t)o->max_gap;
+}
 
-    for (uint64_t e = emax; e > c->start && e >= emin; e -= B) {
-        uint64_t l1 = e - c->start;
-        if (l1 >= ti->maxsize) continue;
-        for (uint32_t g = 1; g <= o->max_gap; g++) {
-            uint64_t f2 = e + (uint64_t)g * B;
-            if (f2 >= img->size) break;
-            uint64_t l2 = ti->maxsize - l1;
-            if (l2 > img->size - f2) l2 = img->size - f2;
-            view_t v = {img->data + c->start, l1, img->data + f2, l2};
-            vres_t r = ti->validate(&v);
-            c->configs++;
-            if (r.ok && r.len > l1) {
-                c->status = ST_FRAG;
-                c->len = r.len;
-                c->f1_len = l1;
-                c->f2_off = f2;
-                return;
-            }
-        }
+/* Try configuration k. Returns -1 if k is not a usable configuration
+ * (fragment past the end of the image or too long), else 1 if the
+ * reassembled file validates, 0 if not. */
+int gap_try(const image_t *img, const carve_opts_t *o, const cand_t *c, uint64_t emax, uint64_t k,
+            vres_t *r, uint64_t *l1_out, uint64_t *f2_out)
+{
+    const ftinfo_t *ti = &FT[c->type];
+    const uint64_t B = o->block;
+    uint64_t i = k / o->max_gap, g = k % o->max_gap + 1;
+    uint64_t e = emax - i * B;
+    uint64_t l1 = e - c->start;
+    if (l1 >= ti->maxsize) return -1;
+    uint64_t f2 = e + g * B;
+    if (f2 >= img->size) return -1;
+    uint64_t l2 = ti->maxsize - l1;
+    if (l2 > img->size - f2) l2 = img->size - f2;
+    view_t v = {img->data + c->start, l1, img->data + f2, l2};
+    *r = ti->validate(&v);
+    *l1_out = l1;
+    *f2_out = f2;
+    return (r->ok && r->len > l1) ? 1 : 0;
+}
+
+void gap_accept(cand_t *c, uint64_t len, uint64_t l1, uint64_t f2)
+{
+    c->status = ST_FRAG;
+    c->len = len;
+    c->f1_len = l1;
+    c->f2_off = f2;
+}
+
+void gapcarve_candidate(const image_t *img, const carve_opts_t *o, cand_t *c)
+{
+    uint64_t emax = 0, nk = gap_space(img, o, c, &emax);
+    for (uint64_t k = 0; k < nk; k++) {
+        vres_t r;
+        uint64_t l1, f2;
+        int t = gap_try(img, o, c, emax, k, &r, &l1, &f2);
+        if (t < 0) continue;
+        c->configs++;
+        if (t == 1) { gap_accept(c, r.len, l1, f2); return; }
     }
 }
 

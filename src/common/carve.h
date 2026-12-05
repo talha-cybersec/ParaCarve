@@ -103,6 +103,13 @@ void make_candidates(const matchvec_t *m, candvec_t *cands, u64vec_t *pdf_footer
 
 void validate_candidate(const image_t *img, const u64vec_t *pdf_footers, cand_t *c);
 void gapcarve_candidate(const image_t *img, const carve_opts_t *o, cand_t *c);
+
+/* Building blocks of gap carving, shared by the sequential and parallel
+ * versions so that both search configurations in exactly the same order. */
+uint64_t gap_space(const image_t *img, const carve_opts_t *o, const cand_t *c, uint64_t *emax);
+int gap_try(const image_t *img, const carve_opts_t *o, const cand_t *c, uint64_t emax, uint64_t k,
+            vres_t *r, uint64_t *l1, uint64_t *f2);
+void gap_accept(cand_t *c, uint64_t len, uint64_t l1, uint64_t f2);
 size_t filter_nested(candvec_t *cands);
 
 /* Hash (and optionally write) one recovered candidate. Returns bytes. */

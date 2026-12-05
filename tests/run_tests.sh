@@ -6,7 +6,9 @@
 #  3. Carve again with gap carving disabled: fragmented files must then be
 #     missed but nothing wrong reported (shows the gap-carving stage works).
 #  4. Determinism: two runs must give the identical list of files.
-# Later phases add: every parallel version == sequential output.
+#  5. Every recovered file on disk matches its reported SHA-256.
+#  6. OpenMP version (1, 2, 4 threads; candidate- and configuration-level gap
+#     carving): output identical to the sequential version.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -48,5 +50,14 @@ for f in rep:
     assert hashlib.sha256(open(p, "rb").read()).hexdigest() == f["sha256"], p
 print(f"{len(rep)} files verified")
 EOF
+
+echo "[6] OpenMP output identical to sequential"
+for TH in 1 2 4; do
+  for G in cand config; do
+    rm -rf "$T/omp_${TH}_${G}"
+    build/paracarve-omp -q -t "$TH" -g "$G" -i "$T/test.dd" -o "$T/omp_${TH}_${G}" > /dev/null
+    python3 tools/compare.py "$T/out" "$T/omp_${TH}_${G}" --check-disk
+  done
+done
 
 echo "ALL TESTS PASSED"

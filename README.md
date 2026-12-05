@@ -28,8 +28,8 @@ Initial file types: JPEG, PNG, GIF, PDF, ZIP (incl. DOCX/XLSX/PPTX).
 
 | Version | Paradigm | Idea |
 |---|---|---|
-| `seq` | — | Sequential baseline and correctness reference |
-| `omp` | Shared memory (OpenMP) | Chunked scan with overlap + ownership rule; parallel validation and gap carving; schedule/chunk study |
+| `seq` ✅ | — | Sequential baseline and correctness reference |
+| `omp` ✅ | Shared memory (OpenMP) | Chunked scan with overlap + ownership rule; parallel validation and gap carving; schedule/chunk study |
 | `pipeline` | Task parallelism | Reader → Scanner → Validator → Extractor/Hasher with bounded queues (overlaps I/O and compute) |
 | `mpi` | Distributed memory (MPI) | Byte-range decomposition + MPI-IO; master–worker task farm for validation/gap carving |
 | `hybrid` | MPI + OpenMP | One rank per node, OpenMP threads inside |
@@ -56,7 +56,7 @@ docs/            phase reports (docs/phase0 = Scope Pack)
 
 Team laptops: Intel Core i5 (7th gen) with NVIDIA GeForce 920MX; MPI runs on up to 3 team laptops over a local network, or several ranks on one laptop. Test images: 0.25–8 GB.
 
-## Build and run (Phase 1: sequential baseline)
+## Build and run
 
 ### 1. Requirements
 
@@ -74,8 +74,8 @@ sudo apt install build-essential git python3 python3-numpy python3-pil python3-r
 ```bash
 git clone https://github.com/talha-cybersec/ParaCarve.git
 cd ParaCarve
-make            # -> build/paracarve-seq
-make test       # generates a 64 MB test image and checks 100 % precision/recall
+make            # -> build/paracarve-seq and build/paracarve-omp
+make test       # 64 MB test image: 100 % precision/recall, OpenMP == sequential
 ```
 
 ### 3. Make a test disk image
@@ -104,17 +104,40 @@ python3 tools/imagegen/imagegen.py --size-mb 512 --seed 1 --frag-rate 0.2 \
 
 Output: recovered files in `OUTDIR/<type>/<offset>.<ext>`, `OUTDIR/report.json` (every file with offset, fragments, length, SHA-256; statistics; per-stage timings) and `OUTDIR/entropy.bin` (one byte per 4 KiB block, entropy × 255/8).
 
+### 4b. Carve it in parallel (OpenMP)
+
+```bash
+./build/paracarve-omp -t 4 -i images/test512.dd -o out/test512_omp
+python3 tools/compare.py out/test512 out/test512_omp --check-disk   # must print IDENTICAL
+```
+
+| Option | Meaning |
+|---|---|
+| `-t N` | number of threads (default: all cores / `OMP_NUM_THREADS`) |
+| `-s static\|dynamic\|guided` | schedule for the validate / gap-carving / extract loops (default `dynamic`) |
+| `-c CHUNK` | chunk size for that schedule (default 1; 0 = OpenMP default) |
+| `-g cand\|config` | gap carving: one task per candidate (default), or the configurations of each candidate shared by all threads |
+| `-C MIB` | scan chunk size in MiB (default 8) |
+| `-L` | gap carving in image order instead of most-expensive-first |
+| `-n -G -b -q` | as for `paracarve-seq` |
+
+The OpenMP version produces exactly the same files, offsets, fragments, SHA-256 hashes and entropy map as the sequential version, for any thread count and any of the options above.
+
 ### 5. Score against ground truth
 
 ```bash
 python3 tools/eval.py images/test512.truth.json out/test512/report.json
 ```
 
-### 6. Reproduce the baseline timings
+### 6. Reproduce the timings
 
 ```bash
 bench/run_baseline.sh my-laptop 256 512 1024 2048     # RUNS=5 by default
 python3 bench/plot_baseline.py bench/results/my-laptop
+
+bench/run_scaling.sh my-laptop 512 1024 2048          # seq vs OpenMP, 1-4 threads (THREADS=...)
+python3 bench/plot_scaling.py bench/results/my-laptop  # speedup / efficiency tables + figures
+bench/run_strategies.sh my-laptop 1024 2              # scheduling / load-balancing study
 ```
 
 ## How the sequential carver works
@@ -140,4 +163,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and tag strategy.
 |---|---|---|
 | Phase 0 — Scope & Strategy | `phase-0` | ✅ submitted |
 | Phase 1 — Sequential Baseline | `phase-1` | ✅ submitted |
-| Phase 2 — Parallel versions | `phase-2` | — |
+| Phase 2 — First parallel implementation (OpenMP) | `phase-2` | ✅ submitted |
+| Phase 3 — Distributed / hybrid versions | `phase-3` | — |

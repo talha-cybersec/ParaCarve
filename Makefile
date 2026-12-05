@@ -1,5 +1,5 @@
 # ParaCarve build
-#   make          build all versions available so far (Phase 1: sequential)
+#   make          build all versions available so far (sequential + OpenMP)
 #   make test     correctness test on a small generated image
 #   make clean
 
@@ -11,13 +11,17 @@ LDLIBS   += -lm
 COMMON_SRC := $(wildcard src/common/*.c)
 COMMON_HDR := $(wildcard src/common/*.h)
 
-BINS := build/paracarve-seq
+BINS := build/paracarve-seq build/paracarve-omp
 
 all: $(BINS)
 
 build/paracarve-seq: $(COMMON_SRC) $(COMMON_HDR) src/seq/main.c
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $(COMMON_SRC) src/seq/main.c $(LDLIBS)
+
+build/paracarve-omp: $(COMMON_SRC) $(COMMON_HDR) src/omp/main.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fopenmp -o $@ $(COMMON_SRC) src/omp/main.c $(LDLIBS)
 
 test: all
 	./tests/run_tests.sh

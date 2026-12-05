@@ -1,5 +1,5 @@
-date: 2026-12-05T22:22:46+05:00
-commit: ec65a84
+date: 2026-12-05T22:51:10+05:00
+commit: 7f63c4a
 compiler: cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
 flags: -O2 -std=c11 (-fopenmp for paracarve-omp)
 --- lscpu
@@ -13,6 +13,6 @@ L2 cache:                                4 MiB (2 instances)
 L3 cache:                                260 MiB (1 instance)
 --- memory
                total        used        free      shared  buff/cache   available
-Mem:           7.8Gi       435Mi       6.6Gi        13Mi       1.0Gi       7.4Gi
+Mem:           7.8Gi       351Mi       7.5Gi        13Mi       158Mi       7.5Gi
 --- os
 Linux 6.18.44-fc-v1252 x86_64

@@ -105,7 +105,7 @@ def main():
     fig, ax = plt.subplots(figsize=(6.2, 3.2), dpi=200)
     bars = ax.bar(names, vals, color=[COLORS[0]] * 5 + [COLORS[1]], width=0.55)
     ax.axhline(2.0, color=INK2, lw=1.2, ls="--")
-    ax.text(5.35, 2.03, "ideal 2x", color=INK2, fontsize=8.5, ha="right", va="bottom")
+    ax.text(-0.45, 2.22, "dashed line = ideal 2x", color=INK2, fontsize=8.5, ha="left", va="bottom")
     for b, v in zip(bars, vals):
         ax.annotate(f"{v:.2f}x", (b.get_x() + b.get_width() / 2, v), textcoords="offset points",
                     xytext=(0, 3), ha="center", fontsize=8.5, color=INK)

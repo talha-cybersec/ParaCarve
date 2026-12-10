@@ -1,6 +1,6 @@
 # ParaCarve
 
-**A hybrid-parallel forensic file carver with fragmented-file recovery (C · OpenMP · MPI)**
+**A hybrid-parallel forensic file carver with fragmented-file recovery (C · OpenMP · MPI · hybrid MPI+OpenMP)**
 
 Parallel and Distributed Computing — Section A, Air University
 Instructor: Muhammad Ahmad Nawaz
@@ -8,7 +8,7 @@ Instructor: Muhammad Ahmad Nawaz
 | Member | Reg. No. | Role |
 |---|---|---|
 | Muhammad Talha | 241547 | **Team Lead** — architecture, MPI / hybrid versions, integration, releases |
-| Muhammad Ali | 241499 | OpenMP scanner, scheduling study, pipeline version |
+| Muhammad Ali | 241499 | OpenMP version, scheduling study |
 | Haseeb Ahsan | 241577 | Signatures & validators, gap carving, image generator, benchmarks |
 
 ---
@@ -20,7 +20,7 @@ ParaCarve recovers deleted files from raw disk images when file-system metadata 
 - scans for **all file types in one pass** using an Aho–Corasick multi-pattern automaton;
 - **validates** every candidate structurally (JPEG markers, PNG chunk CRC32, ZIP directory checks) to cut false positives;
 - recovers **two-fragment files** with bifragment gap carving (Garfinkel, 2007);
-- hashes every recovered file with **SHA-256** and writes a JSON/HTML forensic report with a per-block **entropy map**.
+- hashes every recovered file with **SHA-256** and writes a JSON forensic report with a per-block **entropy map**.
 
 Initial file types: JPEG, PNG, GIF, PDF, ZIP (incl. DOCX/XLSX/PPTX).
 
@@ -30,10 +30,10 @@ Initial file types: JPEG, PNG, GIF, PDF, ZIP (incl. DOCX/XLSX/PPTX).
 |---|---|---|
 | `seq` ✅ | — | Sequential baseline and correctness reference |
 | `omp` ✅ | Shared memory (OpenMP) | Chunked scan with overlap + ownership rule; parallel validation and gap carving; schedule/chunk study |
-| `pipeline` | Task parallelism | Reader → Scanner → Validator → Extractor/Hasher with bounded queues (overlaps I/O and compute) |
-| `mpi` | Distributed memory (MPI) | Byte-range decomposition + MPI-IO; master–worker task farm for validation/gap carving |
-| `hybrid` | MPI + OpenMP | One rank per node, OpenMP threads inside |
-| `cuda` | GPU (CUDA) | Parallel Failureless Aho–Corasick + entropy kernel |
+| `pipeline` ✗ | Task parallelism | *Not implemented.* Planned to overlap disk reading with computation; the measured stages were compute-bound with a warm cache, so effort went to MPI and hybrid instead (see report, limitations). |
+| `mpi` ✅ | Distributed memory (MPI) | Byte-range decomposition of the scan (each process maps its own copy of the image), `MPI_Allgatherv` of matches; master–worker task farm for validation, gap carving and extraction; `MPI_Allreduce` merge |
+| `hybrid` ✅ | MPI + OpenMP | MPI processes (e.g. one per machine) with OpenMP threads inside each; threads share their process's task requests |
+| `cuda` ✗ | GPU (CUDA) | *Not implemented.* Scan + entropy (the GPU-friendly stages) are only ≈9 % of run time, so by Amdahl's law GPU offload could gain little; the dominant Huffman-decoding validation is branch-heavy and bit-serial (see report). |
 
 **Correctness rule:** every parallel version must recover exactly the same files (same offsets and SHA-256 hashes) as `seq` on every test image.
 
@@ -43,9 +43,7 @@ Initial file types: JPEG, PNG, GIF, PDF, ZIP (incl. DOCX/XLSX/PPTX).
 src/common/      signature DB, Aho–Corasick, validators, SHA-256, report
 src/seq/         sequential baseline
 src/omp/         OpenMP version
-src/pipeline/    pipeline version
-src/mpi/         MPI and hybrid versions
-src/cuda/        CUDA GPU version
+src/mpi/         MPI version and hybrid MPI + OpenMP version (same source)
 tools/imagegen/  synthetic disk-image generator + ground-truth manifest
 bench/           benchmark scripts, raw results, plots
 tests/           correctness tests (parallel == sequential)
@@ -60,22 +58,21 @@ Team laptops: Intel Core i5 (7th gen) with NVIDIA GeForce 920MX; MPI runs on up 
 
 ### 1. Requirements
 
-Linux (Ubuntu 22.04/24.04) or **WSL2 on Windows**:
+Linux (Ubuntu 22.04/24.04, **WSL2 on Windows**, or Kali):
 
 ```bash
 sudo apt update
-sudo apt install build-essential git python3 python3-numpy python3-pil python3-reportlab python3-matplotlib
+sudo apt install build-essential git python3 python3-numpy python3-pil python3-reportlab \
+                 python3-matplotlib libopenmpi-dev openmpi-bin
 ```
-
-(Later phases also need `libopenmpi-dev openmpi-bin` and the CUDA Toolkit.)
 
 ### 2. Build
 
 ```bash
 git clone https://github.com/talha-cybersec/ParaCarve.git
 cd ParaCarve
-make            # -> build/paracarve-seq and build/paracarve-omp
-make test       # 64 MB test image: 100 % precision/recall, OpenMP == sequential
+make            # -> build/paracarve-seq, -omp, -mpi, -hybrid
+make test       # 64 MB test image: 100 % precision/recall; OpenMP, MPI, hybrid == sequential
 ```
 
 ### 3. Make a test disk image
@@ -123,6 +120,18 @@ python3 tools/compare.py out/test512 out/test512_omp --check-disk   # must print
 
 The OpenMP version produces exactly the same files, offsets, fragments, SHA-256 hashes and entropy map as the sequential version, for any thread count and any of the options above.
 
+### 4c. Carve it with MPI (distributed memory) and hybrid MPI + OpenMP
+
+```bash
+mpirun -np 4 ./build/paracarve-mpi -i images/test512.dd -o out/test512_mpi
+OMP_NUM_THREADS=2 mpirun -np 2 --bind-to none ./build/paracarve-hybrid -i images/test512.dd -o out/test512_hyb
+python3 tools/compare.py out/test512 out/test512_mpi --check-disk        # must print IDENTICAL
+```
+
+Options: `-s dynamic|static` (task farm, default, or fixed block split), `-B N` validation tasks per request (default 16), and `-n -G -b -q` as for `paracarve-seq`. Add `--oversubscribe` to `mpirun` to start more processes than cores. On several machines, every machine needs the program and the image at the same path (`mpirun --hostfile hosts ...`).
+
+How the MPI version divides the work: each process scans its own slice of the image; match lists are exchanged with `MPI_Allgatherv`; validation, gap carving and extraction are handed out by a **master–worker task farm** (rank 0 runs a small dispatcher thread, every process works); results are merged with `MPI_Allreduce`.
+
 ### 5. Score against ground truth
 
 ```bash
@@ -138,6 +147,15 @@ python3 bench/plot_baseline.py bench/results/my-laptop
 bench/run_scaling.sh my-laptop 512 1024 2048          # seq vs OpenMP, 1-4 threads (THREADS=...)
 python3 bench/plot_scaling.py bench/results/my-laptop  # speedup / efficiency tables + figures
 bench/run_strategies.sh my-laptop 1024 2              # scheduling / load-balancing study
+
+bench/run_campaign.sh my-laptop                       # full campaign: seq, OpenMP, MPI, hybrid;
+python3 bench/analyze_campaign.py bench/results/my-laptop   # strong + weak scaling tables/figures
+```
+
+### 7. Live demonstration (one command)
+
+```bash
+bench/demo.sh            # 1 GB image: sequential vs OpenMP vs MPI vs hybrid, speedup table
 ```
 
 ## How the sequential carver works
@@ -164,4 +182,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and tag strategy.
 | Phase 0 — Scope & Strategy | `phase-0` | ✅ submitted |
 | Phase 1 — Sequential Baseline | `phase-1` | ✅ submitted |
 | Phase 2 — First parallel implementation (OpenMP) | `phase-2` | ✅ submitted |
-| Phase 3 — Distributed / hybrid versions | `phase-3` | — |
+| Phase 3 — Full parallel suite (MPI, hybrid) + draft report | `phase-3` | ✅ submitted |
+| Phase 4 — Final report, demo, viva | `phase-4` | — |

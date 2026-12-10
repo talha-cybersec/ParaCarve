@@ -9,6 +9,8 @@
 #  5. Every recovered file on disk matches its reported SHA-256.
 #  6. OpenMP version (1, 2, 4 threads; candidate- and configuration-level gap
 #     carving): output identical to the sequential version.
+#  7. MPI version (1-4 processes, task farm and static) and hybrid MPI+OpenMP:
+#     output identical to the sequential version (skipped if MPI is missing).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -59,5 +61,28 @@ for TH in 1 2 4; do
     python3 tools/compare.py "$T/out" "$T/omp_${TH}_${G}" --check-disk
   done
 done
+
+if [ -x build/paracarve-mpi ] && command -v mpirun > /dev/null; then
+  echo "[7] MPI and hybrid output identical to sequential"
+  export OMPI_MCA_mpi_yield_when_idle=1
+  [ "$(id -u)" = 0 ] && export OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
+  for NP in 1 2 3 4; do
+    rm -rf "$T/mpi_$NP"
+    mpirun --oversubscribe -np "$NP" build/paracarve-mpi -q -i "$T/test.dd" -o "$T/mpi_$NP" > /dev/null
+    python3 tools/compare.py "$T/out" "$T/mpi_$NP" --check-disk
+  done
+  rm -rf "$T/mpi_static"
+  mpirun --oversubscribe -np 2 build/paracarve-mpi -q -s static -i "$T/test.dd" -o "$T/mpi_static" > /dev/null
+  python3 tools/compare.py "$T/out" "$T/mpi_static" --check-disk
+  for PT in "1 2" "2 2"; do
+    set -- $PT
+    rm -rf "$T/hyb_$1_$2"
+    OMP_NUM_THREADS=$2 mpirun --oversubscribe --bind-to none -np "$1" build/paracarve-hybrid -q \
+        -i "$T/test.dd" -o "$T/hyb_$1_$2" > /dev/null
+    python3 tools/compare.py "$T/out" "$T/hyb_$1_$2" --check-disk
+  done
+else
+  echo "[7] skipped: MPI not installed (sudo apt install libopenmpi-dev openmpi-bin)"
+fi
 
 echo "ALL TESTS PASSED"

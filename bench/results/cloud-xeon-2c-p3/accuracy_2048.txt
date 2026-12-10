@@ -1,0 +1,6 @@
+truth=5200 reported=5200 TP=5200 FP=0 FN=0 precision=1.0000 recall=1.0000 fragmented=573/573
+  gif   523/523
+  jpeg  1802/1802
+  pdf   823/823
+  png   1033/1033
+  zip   1019/1019

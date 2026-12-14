@@ -47,6 +47,7 @@ src/mpi/         MPI version and hybrid MPI + OpenMP version (same source)
 tools/imagegen/  synthetic disk-image generator + ground-truth manifest
 bench/           benchmark scripts, raw results, plots
 tests/           correctness tests (parallel == sequential)
+gui/             dashboard (GUI): run every version, compare, scaling, recovered files
 docs/            phase reports (docs/phase0 = Scope Pack)
 ```
 
@@ -69,9 +70,32 @@ sudo apt install build-essential git python3 python3-numpy python3-pil python3-r
 ### 1b. Quick setup for the demo (one command)
 
 ```bash
-bash setup.sh      # installs packages, builds, runs the tests, prepares the 1 GB demo image
+bash setup.sh      # installs packages, builds, runs the tests, prepares the demo images
+bash gui.sh        # dashboard (GUI) in the browser
 bash bench/demo.sh # live demonstration
 ```
+
+### 1c. Dashboard (GUI)
+
+```bash
+bash gui.sh
+```
+
+Opens the ParaCarve dashboard in the web browser at `http://localhost:8080` (if the browser does not open by itself, type that address). It only needs Python 3, which `setup.sh` already installs; it works offline. Press `Ctrl+C` in the terminal to stop it.
+
+| Page | What it shows |
+|---|---|
+| Overview | What the carver does, the five stages, the project phases, live CPU usage |
+| Phase 1 · Sequential | Runs the baseline on one core |
+| Phase 2 · OpenMP | Runs the OpenMP version (choose threads and schedule) |
+| Phase 3 · MPI | Runs the MPI version (choose processes, dynamic task farm or static blocks) |
+| Phase 3 · Hybrid | Runs MPI processes × OpenMP threads |
+| Compare all modes | Runs all four on the same image: time, speedup, efficiency, per-stage time, IDENTICAL check |
+| Scaling study | Speedup vs. 1, 2, 4, … workers with the ideal line and the Karp–Flatt serial fraction |
+| Recovered files | Thumbnails of the recovered JPEG/PNG/GIF files of any run |
+| All runs / Build & tests | Run history, `make`, `make test`, create new test images |
+
+Every run shows the live load on each CPU core, the program output, time, speedup over the latest sequential run on the same image, accuracy against the ground truth, and whether the output is identical to the sequential one. Each run is also appended to `bench/results/gui_runs.csv` with the machine name and CPU, for the report.
 
 ### 2. Build
 

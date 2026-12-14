@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ParaCarve Dashboard</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg: #f4f6fa; --panel: #ffffff; --ink: #172033; --muted: #5c677d; --line: #dfe4ee;
+  --brand: #1d3d6b; --brand2: #2f6fbf; --ok: #138a5b; --bad: #c0392b; --warn: #c77700;
+  --seq: #6b7a90; --omp: #2f6fbf; --mpi: #c2410c; --hyb: #7c3aed;
+  --s-scan: #2f6fbf; --s-validate: #138a5b; --s-gap: #c2410c; --s-extract: #7c3aed; --s-entropy: #b08900;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", "DejaVu Sans", Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; }
+header { background: var(--brand); color: #fff; padding: 12px 22px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+header h1 { font-size: 20px; margin: 0; letter-spacing: .3px; }
+header .sub { font-size: 12.5px; opacity: .85; }
+header .machine { margin-left: auto; font-size: 12.5px; text-align: right; opacity: .95; }
+.layout { display: grid; grid-template-columns: 230px 1fr; min-height: calc(100vh - 60px); }
+nav { background: #fff; border-right: 1px solid var(--line); padding: 14px 0; }
+nav .group { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); padding: 12px 18px 4px; }
+nav a { display: flex; align-items: center; gap: 9px; padding: 8px 18px; color: var(--ink); text-decoration: none; border-left: 3px solid transparent; cursor: pointer; }
+nav a:hover { background: #f0f4fb; }
+nav a.active { background: #e8f0fb; border-left-color: var(--brand2); font-weight: 600; }
+nav .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+main { padding: 18px 24px 40px; max-width: 1250px; }
+.toolbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+.toolbar label { font-weight: 600; }
+select, input[type=number] { font: inherit; padding: 5px 8px; border: 1px solid #b9c3d3; border-radius: 5px; background: #fff; }
+button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid #b9c3d3; background: #fff; cursor: pointer; }
+button:hover { background: #f0f4fb; }
+button.primary { background: var(--brand2); color: #fff; border-color: var(--brand2); font-weight: 600; padding: 9px 20px; font-size: 15px; }
+button.primary:hover { background: #255da3; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.status { margin-left: auto; font-size: 13px; color: var(--muted); }
+.status.busy { color: var(--warn); font-weight: 600; }
+h2 { font-size: 20px; margin: 4px 0 4px; }
+h3 { font-size: 15px; margin: 0 0 8px; }
+.phase-tag { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 10px; color: #fff; margin-right: 6px; vertical-align: 2px; }
+.lead { color: var(--muted); margin: 2px 0 14px; max-width: 900px; line-height: 1.5; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+.how { line-height: 1.55; }
+.how ol, .how ul { margin: 4px 0; padding-left: 20px; }
+.how li { margin: 3px 0; }
+.controls { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; }
+.controls .f { display: flex; flex-direction: column; gap: 4px; }
+.controls .f span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.cpu { display: flex; gap: 6px; align-items: flex-end; height: 90px; padding: 4px 0; }
+.cpu .core { flex: 1; max-width: 46px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.cpu .bar { width: 100%; height: 64px; background: #edf1f7; border-radius: 4px; position: relative; overflow: hidden; }
+.cpu .fill { position: absolute; bottom: 0; left: 0; right: 0; background: var(--brand2); transition: height .4s; }
+.cpu .lbl { font-size: 10.5px; color: var(--muted); }
+.timer { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.step { color: var(--warn); font-weight: 600; min-height: 20px; }
+pre.log { background: #0f1b2d; color: #d7e3f5; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; border-radius: 6px; padding: 10px; height: 210px; overflow: auto; margin: 0; white-space: pre-wrap; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { background: #f7f9fc; border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; }
+.kpi .k { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.kpi .v { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.kpi .n { font-size: 11.5px; color: var(--muted); }
+.ok { color: var(--ok); } .bad { color: var(--bad); } .muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+th { background: #f3f6fb; font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.stages { display: flex; height: 26px; border-radius: 5px; overflow: hidden; margin: 6px 0 4px; }
+.stages div { height: 100%; border-right: 2px solid #fff; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.gallery a { display: block; background: #f3f6fb; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; text-decoration: none; color: var(--muted); font-size: 10.5px; }
+.gallery img { width: 100%; height: 96px; object-fit: cover; display: block; background: #e6ebf3; }
+.gallery span { display: block; padding: 3px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+.pill.ok { background: #e2f5ec; } .pill.bad { background: #fbe5e2; } .pill.muted { background: #eef1f6; }
+.pipeline { display: flex; gap: 6px; flex-wrap: wrap; align-items: stretch; margin: 8px 0; }
+.pipeline .st { flex: 1; min-width: 120px; border-radius: 7px; padding: 9px 10px; color: #fff; font-size: 12.5px; line-height: 1.35; }
+.pipeline .st b { display: block; font-size: 13.5px; margin-bottom: 2px; }
+.pipeline .arr { align-self: center; color: var(--muted); font-size: 18px; }
+.empty { color: var(--muted); font-style: italic; }
+svg text { font-family: "Segoe UI", "DejaVu Sans", Arial, sans-serif; }
+.hidden { display: none !important; }
+.note { background: #fff7e8; border: 1px solid #f2d39b; border-radius: 6px; padding: 8px 12px; font-size: 13px; margin: 8px 0; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } nav { display: flex; flex-wrap: wrap; } .grid2, .grid3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>ParaCarve Dashboard</h1>
+    <div class="sub">Parallel forensic file carver · CS426 Parallel and Distributed Computing · Air University</div>
+  </div>
+  <div class="machine" id="machine">Loading machine info…</div>
+</header>
+<div class="layout">
+<nav id="nav">
+  <div class="group">Project</div>
+  <a data-tab="overview" class="active"><span class="dot" style="background:var(--brand)"></span>Overview</a>
+  <div class="group">Run each phase</div>
+  <a data-tab="seq"><span class="dot" style="background:var(--seq)"></span>Phase 1 · Sequential</a>
+  <a data-tab="omp"><span class="dot" style="background:var(--omp)"></span>Phase 2 · OpenMP</a>
+  <a data-tab="mpi"><span class="dot" style="background:var(--mpi)"></span>Phase 3 · MPI</a>
+  <a data-tab="hybrid"><span class="dot" style="background:var(--hyb)"></span>Phase 3 · Hybrid</a>
+  <div class="group">Phase 4 · Evaluation</div>
+  <a data-tab="compare"><span class="dot" style="background:var(--ok)"></span>Compare all modes</a>
+  <a data-tab="scaling"><span class="dot" style="background:var(--ok)"></span>Scaling study</a>
+  <div class="group">Results</div>
+  <a data-tab="files"><span class="dot" style="background:var(--warn)"></span>Recovered files</a>
+  <a data-tab="history"><span class="dot" style="background:var(--warn)"></span>All runs</a>
+  <a data-tab="tools"><span class="dot" style="background:var(--muted)"></span>Build &amp; tests</a>
+</nav>
+<main>
+  <div class="toolbar">
+    <label for="size">Test disk image</label>
+    <select id="size"></select>
+    <button id="genbtn" title="Create a new synthetic disk image with known deleted files">Create image…</button>
+    <select id="gensize"><option value="256">256 MB</option><option value="512">512 MB</option><option value="1024">1024 MB</option><option value="2048">2048 MB</option></select>
+    <span class="status" id="status">Ready</span>
+  </div>
+
+  <section id="tab-overview">
+    <h2>What ParaCarve does</h2>
+    <p class="lead">ParaCarve recovers deleted files from a raw disk image when the file system's records are gone. It reads the raw bytes, finds where files start and end, checks each candidate file is really valid, rebuilds files that were split into two pieces, and saves every recovered file with its SHA-256 hash. The same work is done by four versions: a sequential one and three parallel ones. Each version recovers exactly the same files, only faster.</p>
+    <div class="card">
+      <h3>The five stages (same in every version)</h3>
+      <div class="pipeline">
+        <div class="st" style="background:var(--s-scan)"><b>1. Scan</b>Find file signatures (headers and footers) in one pass with an Aho–Corasick automaton</div><div class="arr">→</div>
+        <div class="st" style="background:var(--s-validate)"><b>2. Validate</b>Check each candidate: JPEG decoding, PNG CRC32, GIF blocks, ZIP directory, PDF xref</div><div class="arr">→</div>
+        <div class="st" style="background:var(--s-gap)"><b>3. Gap carving</b>Rebuild files stored in two fragments by trying where the gap is</div><div class="arr">→</div>
+        <div class="st" style="background:var(--s-extract)"><b>4. Extract</b>Write each recovered file and compute its SHA-256 hash</div><div class="arr">→</div>
+        <div class="st" style="background:var(--s-entropy)"><b>5. Entropy map</b>Measure randomness of every 4 KB block for the forensic report</div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card how">
+        <h3>The project phases in this dashboard</h3>
+        <table>
+          <tr><th>Phase</th><th>What it delivered</th><th>Where</th></tr>
+          <tr><td>0</td><td>Scope, plan, design</td><td>docs/phase0</td></tr>
+          <tr><td>1</td><td>Sequential baseline + test-image generator + accuracy checker</td><td><a onclick="go('seq')" href="#">Sequential</a></td></tr>
+          <tr><td>2</td><td>Shared-memory parallel version (OpenMP threads)</td><td><a onclick="go('omp')" href="#">OpenMP</a></td></tr>
+          <tr><td>3</td><td>Distributed version (MPI) and MPI + OpenMP hybrid</td><td><a onclick="go('mpi')" href="#">MPI</a>, <a onclick="go('hybrid')" href="#">Hybrid</a></td></tr>
+          <tr><td>4</td><td>Full evaluation: speedup, efficiency, scaling, final report</td><td><a onclick="go('compare')" href="#">Compare</a>, <a onclick="go('scaling')" href="#">Scaling</a></td></tr>
+        </table>
+      </div>
+      <div class="card how">
+        <h3>How to demo</h3>
+        <ol>
+          <li>Pick the test disk image at the top (1024 MB is the standard one).</li>
+          <li>Open <b>Phase 1 · Sequential</b> and press Run. Watch the CPU meters: only one core is busy.</li>
+          <li>Open <b>Phase 2 · OpenMP</b>, <b>MPI</b> and <b>Hybrid</b> and run each. All cores get busy, time drops, and the output is checked to be <b>IDENTICAL</b> to the sequential one.</li>
+          <li>Open <b>Compare all modes</b> for the side-by-side speedup chart, or <b>Scaling study</b> for speedup vs. number of cores.</li>
+          <li>Open <b>Recovered files</b> to show the recovered pictures.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Live CPU usage on this machine</h3>
+      <div class="cpu" id="cpu-overview"></div>
+    </div>
+  </section>
+
+  <section id="tab-run" class="hidden">
+    <h2 id="run-title"></h2>
+    <p class="lead" id="run-lead"></p>
+    <div class="grid2">
+      <div class="card how" id="run-how"></div>
+      <div class="card">
+        <h3>Settings</h3>
+        <div class="controls" id="run-controls"></div>
+        <div style="margin-top:14px"><button class="primary" id="runbtn">▶ Run</button></div>
+        <div class="note hidden" id="run-note"></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Live: CPU cores</h3>
+        <div class="cpu" id="cpu-run"></div>
+        <div style="display:flex;align-items:baseline;gap:14px;margin-top:6px"><div class="timer" id="timer">0.0 s</div><div class="step" id="stepline"></div></div>
+      </div>
+      <div class="card"><h3>Program output</h3><pre class="log" id="log"></pre></div>
+    </div>
+    <div class="card" id="result-card">
+      <h3>Result</h3>
+      <div id="result"><p class="empty">Press Run to see the result.</p></div>
+    </div>
+  </section>
+
+  <section id="tab-compare" class="hidden">
+    <h2><span class="phase-tag" style="background:var(--ok)">PHASE 4</span>Compare all modes</h2>
+    <p class="lead">Runs the four versions one after another on the same image and the same number of cores: sequential, OpenMP, MPI and hybrid. Every parallel output is compared byte for byte with the sequential one.</p>
+    <div class="card"><div class="controls">
+      <div class="f"><span>Cores for the parallel versions</span><select id="cmp-cores"></select></div>
+      <button class="primary" id="cmpbtn">▶ Run all four</button>
+    </div></div>
+    <div class="grid2">
+      <div class="card"><h3>Live: CPU cores</h3><div class="cpu" id="cpu-cmp"></div>
+        <div style="display:flex;align-items:baseline;gap:14px;margin-top:6px"><div class="timer" id="cmp-timer">0.0 s</div><div class="step" id="cmp-step"></div></div></div>
+      <div class="card"><h3>Program output</h3><pre class="log" id="cmp-log"></pre></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Running time (seconds, lower is better)</h3><div id="cmp-time-chart"><span class="empty">No results yet.</span></div></div>
+      <div class="card"><h3>Speedup over sequential (higher is better)</h3><div id="cmp-speed-chart"><span class="empty">No results yet.</span></div></div>
+    </div>
+    <div class="card"><h3>Results table</h3><div id="cmp-table"><span class="empty">No results yet.</span></div></div>
+    <div class="card"><h3>Where the time goes (seconds per stage)</h3><div id="cmp-stages"><span class="empty">No results yet.</span></div></div>
+  </section>
+
+  <section id="tab-scaling" class="hidden">
+    <h2><span class="phase-tag" style="background:var(--ok)">PHASE 4</span>Scaling study</h2>
+    <p class="lead">Strong scaling: the same image is processed with 1, 2, 4, … workers. The ideal is a straight line (N workers = N times faster). Amdahl's law says the small serial part limits the speedup; the Karp–Flatt value estimates that serial fraction from the measurements.</p>
+    <div class="card"><div class="controls">
+      <div class="f"><span>Version</span><select id="sc-mode"><option value="omp">OpenMP threads</option><option value="mpi">MPI processes</option></select></div>
+      <div class="f"><span>Up to</span><select id="sc-max"></select></div>
+      <button class="primary" id="scbtn">▶ Run scaling study</button>
+    </div></div>
+    <div class="grid2">
+      <div class="card"><h3>Live: CPU cores</h3><div class="cpu" id="cpu-sc"></div>
+        <div style="display:flex;align-items:baseline;gap:14px;margin-top:6px"><div class="timer" id="sc-timer">0.0 s</div><div class="step" id="sc-step"></div></div></div>
+      <div class="card"><h3>Program output</h3><pre class="log" id="sc-log"></pre></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Speedup vs. number of workers</h3><div id="sc-chart"><span class="empty">No results yet.</span></div></div>
+      <div class="card"><h3>Measurements</h3><div id="sc-table"><span class="empty">No results yet.</span></div></div>
+    </div>
+  </section>
+
+  <section id="tab-files" class="hidden">
+    <h2>Recovered files</h2>
+    <p class="lead">The files a run recovered from the disk image. Pictures are shown directly; click one to open it in full size.</p>
+    <div class="card"><div class="controls">
+      <div class="f"><span>Run</span><select id="files-run"></select></div>
+      <div class="f"><span>Type</span><select id="files-type"><option value="jpg">JPEG</option><option value="png">PNG</option><option value="gif">GIF</option><option value="pdf">PDF</option><option value="zip">ZIP</option></select></div>
+      <div class="f"><span>Show</span><select id="files-max"><option>48</option><option>120</option><option>400</option></select></div>
+    </div></div>
+    <div class="card"><div id="files-summary"></div><div class="gallery" id="gallery"></div></div>
+  </section>
+
+  <section id="tab-history" class="hidden">
+    <h2>All runs in this session</h2>
+    <p class="lead">Every run is also saved to <code>bench/results/gui_runs.csv</code> (with this machine's name and CPU), so the measurements can be used in the final report.</p>
+    <div class="card"><div id="history"><span class="empty">No runs yet.</span></div></div>
+  </section>
+
+  <section id="tab-tools" class="hidden">
+    <h2>Build &amp; correctness tests</h2>
+    <p class="lead">Compile all four programs, or run the automatic test suite that checks every parallel version gives exactly the same output as the sequential one on several test images.</p>
+    <div class="card"><div class="controls">
+      <button class="primary" id="buildbtn">Build (make)</button>
+      <button class="primary" id="testbtn">Run all tests (make test)</button>
+    </div></div>
+    <div class="card"><div class="step" id="tools-step"></div><pre class="log" id="tools-log" style="height:420px"></pre></div>
+  </section>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let INFO = null, RUNS = [], currentTab = "overview", busy = false;
+const COLORS = { seq: "#6b7a90", omp: "#2f6fbf", mpi: "#c2410c", hybrid: "#7c3aed" };
+const STAGES = [["scan", "Scan", "var(--s-scan)"], ["validate", "Validate", "var(--s-validate)"], ["gap", "Gap carving", "var(--s-gap)"], ["extract", "Extract", "var(--s-extract)"], ["entropy", "Entropy", "var(--s-entropy)"]];
+const STAGE_HEX = { scan: "#2f6fbf", validate: "#138a5b", gap: "#c2410c", extract: "#7c3aed", entropy: "#b08900" };
+
+const MODES = {
+  seq: {
+    tag: "PHASE 1", color: "var(--seq)", title: "Sequential baseline",
+    lead: "One core does all the work, one step after another. This is the reference: its time is the baseline for every speedup, and its output is the correct answer every parallel version must match.",
+    how: `<h3>How it works</h3><ol>
+      <li>The disk image is mapped into memory.</li>
+      <li><b>Scan:</b> one pass over every byte with an Aho–Corasick automaton finds all headers and footers of JPEG, PNG, GIF, PDF and ZIP at once.</li>
+      <li>Headers are paired with footers to form <b>candidates</b>.</li>
+      <li><b>Validate:</b> each candidate is checked properly (JPEG is fully Huffman-decoded, PNG chunks have CRC32 checked, ZIP central directory is checked, …) so fake matches are thrown away.</li>
+      <li><b>Gap carving:</b> a file that fails because it is split in two pieces is rebuilt by trying where the gap starts and ends, and validating each try.</li>
+      <li><b>Extract:</b> recovered files are written to disk with a SHA-256 hash; an entropy map and a JSON report are produced.</li></ol>`,
+    controls: () => "<div class='f'><span>Cores</span><b>1 (sequential)</b></div>",
+    spec: () => ({ mode: "seq" }),
+  },
+  omp: {
+    tag: "PHASE 2", color: "var(--omp)", title: "OpenMP (shared memory, threads)",
+    lead: "Several threads inside one program share the same memory. The image and the list of candidates are split among the threads.",
+    how: `<h3>How it works</h3><ul>
+      <li><b>Scan:</b> the image is cut into 8 MB chunks and threads take chunks dynamically. Chunks overlap by 7 bytes so a signature on a border is not missed, and an <i>ownership rule</i> (a match belongs to the chunk where its first byte is) stops it being counted twice.</li>
+      <li><b>Validate and gap carving:</b> each candidate is one task. Tasks are handed out with <code>schedule(dynamic)</code>, slowest (largest) first, so no thread sits idle while another has a long task (load balancing).</li>
+      <li><b>Extract and entropy:</b> parallel loops over files and blocks.</li>
+      <li>Results are sorted by offset at the end, so the output is identical to the sequential one.</li></ul>`,
+    controls: () => `<div class='f'><span>Threads</span>${coreSelect("omp-threads", INFO.threads)}</div>
+      <div class='f'><span>Schedule</span><select id="omp-sched"><option>dynamic</option><option>static</option><option>guided</option></select></div>`,
+    spec: () => ({ mode: "omp", threads: +$("omp-threads").value, schedule: $("omp-sched").value }),
+  },
+  mpi: {
+    tag: "PHASE 3", color: "var(--mpi)", title: "MPI (distributed memory, processes)",
+    lead: "Separate processes that do not share memory and communicate only by messages, exactly as they would on several computers connected by a network.",
+    how: `<h3>How it works</h3><ul>
+      <li><b>Scan:</b> each process scans its own byte range of the image (domain decomposition).</li>
+      <li>The matches are exchanged with <code>MPI_Allgatherv</code>, so every process knows all candidates.</li>
+      <li><b>Validate, gap carving, extract:</b> a <i>master–worker task farm</i>. Rank 0 runs a dispatcher thread that hands out tasks on request (<code>MPI_Send</code>/<code>MPI_Recv</code>), so fast processes take more tasks (dynamic load balancing). <i>Static</i> mode splits tasks in fixed blocks instead, for comparison.</li>
+      <li>Results are merged with <code>MPI_Allreduce</code> and rank 0 writes the report.</li></ul>`,
+    controls: () => `<div class='f'><span>Processes</span>${coreSelect("mpi-procs", INFO.threads)}</div>
+      <div class='f'><span>Task distribution</span><select id="mpi-dist"><option value="dynamic">dynamic (master–worker)</option><option value="static">static blocks</option></select></div>`,
+    spec: () => ({ mode: "mpi", procs: +$("mpi-procs").value, distribution: $("mpi-dist").value }),
+  },
+  hybrid: {
+    tag: "PHASE 3", color: "var(--hyb)", title: "Hybrid MPI + OpenMP",
+    lead: "MPI processes with OpenMP threads inside each one. This is how the program would run on a cluster: one MPI process per computer, and threads using all the cores of that computer.",
+    how: `<h3>How it works</h3><ul>
+      <li>Same MPI design: each process scans its range, matches are shared with <code>MPI_Allgatherv</code>, and rank 0's dispatcher hands out tasks.</li>
+      <li>Inside each process, OpenMP threads share the scan of that range and the tasks the process receives.</li>
+      <li>MPI is started with <code>MPI_THREAD_SERIALIZED</code> so threads take turns calling MPI safely.</li>
+      <li>Total workers = processes × threads.</li></ul>`,
+    controls: () => `<div class='f'><span>MPI processes</span>${coreSelect("hy-procs", Math.max(2, INFO.threads), 2)}</div>
+      <div class='f'><span>Threads per process</span>${coreSelect("hy-threads", INFO.threads, Math.max(1, Math.floor(INFO.threads / 2)))}</div>`,
+    spec: () => ({ mode: "hybrid", procs: +$("hy-procs").value, threads: +$("hy-threads").value }),
+  },
+};
+
+function coreSelect(id, max, def) {
+  def = def || max;
+  let o = "";
+  for (let i = 1; i <= Math.max(max, 1); i++) o += `<option ${i === def ? "selected" : ""}>${i}</option>`;
+  return `<select id="${id}">${o}</select>`;
+}
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function go(tab) { event && event.preventDefault && event.preventDefault(); showTab(tab); }
+
+function showTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.dataset.tab === tab));
+  document.querySelectorAll("main section").forEach(s => s.classList.add("hidden"));
+  if (MODES[tab]) { setupRun(tab); $("tab-run").classList.remove("hidden"); }
+  else $("tab-" + tab).classList.remove("hidden");
+  if (tab === "files") loadFileRuns();
+  if (tab === "history") renderHistory();
+}
+
+function setupRun(mode) {
+  const m = MODES[mode];
+  $("run-title").innerHTML = `<span class="phase-tag" style="background:${m.color}">${m.tag}</span>${m.title}`;
+  $("run-lead").textContent = m.lead;
+  $("run-how").innerHTML = m.how;
+  $("run-controls").innerHTML = m.controls();
+  $("runbtn").onclick = () => startRun(mode);
+  const last = [...RUNS].reverse().find(r => r.mode === mode && r.size === +$("size").value);
+  $("result").innerHTML = last ? renderResult(last) : "<p class='empty'>Press Run to see the result.</p>";
+  $("log").textContent = "";
+  $("timer").textContent = "0.0 s"; $("stepline").textContent = "";
+  const hasSeq = RUNS.some(r => r.mode === "seq" && r.size === +$("size").value && r.ok);
+  const note = $("run-note");
+  if (mode !== "seq" && !hasSeq) { note.classList.remove("hidden"); note.textContent = "Tip: run Phase 1 · Sequential first on this image. The speedup and the IDENTICAL check are measured against it."; }
+  else note.classList.add("hidden");
+  if (mode !== "seq" && !INFO.mpirun && (mode === "mpi" || mode === "hybrid")) { note.classList.remove("hidden"); note.textContent = "mpirun was not found. Run  bash setup.sh  first to install OpenMPI."; }
+}
+
+function fmt(x, d = 2) { return x === undefined || x === null ? "–" : Number(x).toFixed(d); }
+
+function renderResult(r) {
+  if (!r.ok) return `<p class="bad">The run failed: ${r.error || "unknown error"}. See the program output above.</p>`;
+  const a = r.accuracy || {};
+  const idc = r.identical === "IDENTICAL" ? "ok" : r.identical === "reference" ? "muted" : r.identical === "MISMATCH" ? "bad" : "muted";
+  const sp = r.speedup ? fmt(r.speedup) + "×" : "–";
+  let h = `<div class="kpis">
+    <div class="kpi"><div class="k">Time</div><div class="v">${fmt(r.time)} s</div><div class="n">${r.label}</div></div>
+    <div class="kpi"><div class="k">Speedup</div><div class="v">${sp}</div><div class="n">${r.seq_time ? "sequential took " + fmt(r.seq_time) + " s" : "run Sequential first"}</div></div>
+    <div class="kpi"><div class="k">Efficiency</div><div class="v">${r.efficiency !== undefined ? fmt(r.efficiency, 0) + "%" : "–"}</div><div class="n">speedup ÷ ${r.cores} core${r.cores > 1 ? "s" : ""}</div></div>
+    <div class="kpi"><div class="k">Files recovered</div><div class="v">${r.files}</div><div class="n">${r.fragmented} were in two fragments</div></div>
+    <div class="kpi"><div class="k">Accuracy</div><div class="v">${a.precision !== undefined ? (100 * a.precision).toFixed(1) + "%" : "–"}</div><div class="n">${a.true_pos !== undefined ? `${a.true_pos}/${a.truth_files} found, ${a.false_pos} false` : ""}</div></div>
+    <div class="kpi"><div class="k">Output vs. sequential</div><div class="v"><span class="pill ${idc}">${r.identical}</span></div><div class="n">same files, offsets and SHA-256</div></div>
+  </div>`;
+  if (r.comm_s !== undefined) h += `<p class="muted" style="margin:8px 0 0">MPI communication: ${fmt(r.comm_s, 3)} s (slowest process), ${r.comm_kib} KiB sent in total.</p>`;
+  h += `<h3 style="margin-top:14px">Time per stage</h3>${stageBar(r)}`;
+  if (r.by_type) {
+    h += `<table style="margin-top:10px;max-width:520px"><tr><th>Type</th><th class="num">Planted</th><th class="num">Recovered correctly</th></tr>`;
+    for (const [t, v] of Object.entries(r.by_type)) h += `<tr><td>${t.toUpperCase()}</td><td class="num">${v.truth}</td><td class="num">${v.recovered_ok}</td></tr>`;
+    h += `</table>`;
+  }
+  h += `<p style="margin-top:10px"><button onclick="openFiles('${r.outdir}')">Show the recovered pictures</button></p>`;
+  return h;
+}
+
+function stageBar(r) {
+  const tot = STAGES.reduce((s, [k]) => s + (r.stages[k] || 0), 0) || 1;
+  let bar = `<div class="stages">`;
+  for (const [k, n, c] of STAGES) { const w = 100 * (r.stages[k] || 0) / tot; if (w > 0) bar += `<div style="width:${w}%;background:${c}" title="${n}: ${fmt(r.stages[k], 3)} s"></div>`; }
+  bar += `</div><div class="legend">`;
+  for (const [k, n, c] of STAGES) bar += `<span><i style="background:${c}"></i>${n} ${fmt(r.stages[k], 2)} s</span>`;
+  return bar + `</div>`;
+}
+
+function cpuMeters(el) {
+  const u = window.CPU || [];
+  if (el.children.length !== u.length) {
+    el.innerHTML = u.map((_, i) => `<div class="core"><div class="bar"><div class="fill"></div></div><div class="lbl">CPU ${i}</div></div>`).join("");
+  }
+  u.forEach((v, i) => {
+    const f = el.children[i].querySelector(".fill");
+    f.style.height = v + "%";
+    f.style.background = v > 60 ? "var(--ok)" : v > 20 ? "var(--brand2)" : "#9fb3cf";
+    el.children[i].querySelector(".lbl").textContent = Math.round(v) + "%";
+  });
+}
+
+async function pollCpu() {
+  try { window.CPU = (await api("/api/cpu")).usage; } catch (e) {}
+  ["cpu-overview", "cpu-run", "cpu-cmp", "cpu-sc"].forEach(id => cpuMeters($(id)));
+}
+
+function setBusy(b, text) {
+  busy = b;
+  document.querySelectorAll("button.primary, #genbtn").forEach(x => x.disabled = b);
+  $("status").textContent = b ? (text || "Running…") : "Ready";
+  $("status").classList.toggle("busy", b);
+}
+
+async function follow(jobId, ui) {
+  let since = 0;
+  while (true) {
+    const j = await api(`/api/job/${jobId}?since=${since}`);
+    since = j.log_len;
+    if (j.log.length) { ui.log.textContent += j.log.join("\n") + "\n"; ui.log.scrollTop = ui.log.scrollHeight; }
+    if (ui.timer) ui.timer.textContent = j.elapsed.toFixed(1) + " s";
+    if (ui.step) ui.step.textContent = j.step || "";
+    if (ui.partial) ui.partial(j);
+    if (j.state === "done" || j.state === "error") return j;
+    await new Promise(r => setTimeout(r, 400));
+  }
+}
+
+async function startJob(kind, body, ui, label) {
+  if (busy) return;
+  ui.log.textContent = "";
+  setBusy(true, label);
+  try {
+    const { job } = await api("/api/" + kind, body);
+    const j = await follow(job, ui);
+    RUNS = await api("/api/runs");
+    if (j.state === "error") alert("Error: " + j.error);
+    return j;
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    setBusy(false);
+    refreshInfo();
+  }
+}
+
+async function startRun(mode) {
+  const spec = Object.assign(MODES[mode].spec(), { size: +$("size").value });
+  $("result").innerHTML = "<p class='empty'>Running…</p>";
+  const j = await startJob("run", spec, { log: $("log"), timer: $("timer"), step: $("stepline") }, "Running " + MODES[mode].title);
+  if (j && j.results.length) $("result").innerHTML = renderResult(j.results[0]);
+}
+
+function svgBars(items, opts) {
+  const W = 520, H = 260, L = 150, R = 60, T = 10, rowH = Math.min(48, (H - T - 24) / items.length);
+  const max = Math.max(...items.map(i => i.value), opts.ideal || 0) * 1.08 || 1;
+  let s = `<svg viewBox="0 0 ${W} ${T + rowH * items.length + 40}" width="100%" style="max-width:${W * 1.25}px">`;
+  const ticks = 5;
+  for (let i = 0; i <= ticks; i++) {
+    const v = max * i / ticks, x = L + (W - L - R) * i / ticks;
+    s += `<line x1="${x}" y1="${T}" x2="${x}" y2="${T + rowH * items.length}" stroke="#e6ebf3"/>`;
+    s += `<text x="${x}" y="${T + rowH * items.length + 16}" font-size="11" fill="#5c677d" text-anchor="middle">${v.toFixed(opts.dec ?? 1)}</text>`;
+  }
+  items.forEach((it, i) => {
+    const y = T + i * rowH + rowH * 0.18, h = rowH * 0.64, w = (W - L - R) * it.value / max;
+    s += `<text x="${L - 8}" y="${y + h / 2 + 4}" font-size="12" fill="#172033" text-anchor="end">${it.label}</text>`;
+    s += `<rect x="${L}" y="${y}" width="${Math.max(w, 1)}" height="${h}" rx="3" fill="${it.color}"><title>${it.label}: ${it.value.toFixed(2)}</title></rect>`;
+    const inside = w > 70;
+    s += `<text x="${inside ? L + w - 6 : L + w + 6}" y="${y + h / 2 + 4}" font-size="12" font-weight="700" fill="${inside ? "#fff" : "#172033"}" text-anchor="${inside ? "end" : "start"}">${it.value.toFixed(2)}${opts.unit || ""}</text>`;
+  });
+  if (opts.ideal) {
+    const x = L + (W - L - R) * opts.ideal / max;
+    s += `<line x1="${x}" y1="${T}" x2="${x}" y2="${T + rowH * items.length}" stroke="#138a5b" stroke-width="2" stroke-dasharray="5 4"/>`;
+    s += `<text x="${x}" y="${T + rowH * items.length + 16}" font-size="11" font-weight="700" fill="#138a5b" text-anchor="middle" dy="12">ideal ${opts.ideal}×</text>`;
+  }
+  return s + `</svg>`;
+}
+
+function shortLabel(r) {
+  if (r.mode === "seq") return "Sequential";
+  if (r.mode === "omp") return `OpenMP ×${r.cores}`;
+  if (r.mode === "mpi") return `MPI ×${r.cores}`;
+  return `Hybrid ${r.label.replace(/^Hybrid, /, "").replace(/ process(es)? x /, "×").replace(/ threads?/, "")}`;
+}
+
+function resultsTable(rs) {
+  let h = `<table><tr><th>Version</th><th class="num">Cores</th><th class="num">Time (s)</th><th class="num">Speedup</th><th class="num">Efficiency</th><th class="num">Files</th><th class="num">Precision</th><th class="num">Recall</th><th>Output</th></tr>`;
+  for (const r of rs) {
+    if (!r.ok) { h += `<tr><td>${r.label}</td><td colspan="8" class="bad">failed</td></tr>`; continue; }
+    const a = r.accuracy || {};
+    const c = r.identical === "IDENTICAL" ? "ok" : r.identical === "MISMATCH" ? "bad" : "muted";
+    h += `<tr><td><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${COLORS[r.mode]};margin-right:6px"></span>${r.label}</td><td class="num">${r.cores}</td><td class="num">${fmt(r.time)}</td><td class="num">${r.speedup ? fmt(r.speedup) + "×" : "–"}</td><td class="num">${r.efficiency !== undefined ? fmt(r.efficiency, 0) + "%" : "–"}</td><td class="num">${r.files}</td><td class="num">${a.precision !== undefined ? a.precision.toFixed(3) : "–"}</td><td class="num">${a.recall !== undefined ? a.recall.toFixed(3) : "–"}</td><td><span class="pill ${c}">${r.identical}</span></td></tr>`;
+  }
+  return h + `</table>`;
+}
+
+function stageChart(rs) {
+  rs = rs.filter(r => r.ok);
+  const W = 1000, L = 130, R = 20, rowH = 34, T = 6;
+  const max = Math.max(...rs.map(r => STAGES.reduce((s, [k]) => s + (r.stages[k] || 0), 0))) * 1.05 || 1;
+  let s = `<svg viewBox="0 0 ${W} ${T + rowH * rs.length + 8}" width="100%" style="max-width:${W}px">`;
+  rs.forEach((r, i) => {
+    let x = L; const y = T + i * rowH + 5, h = rowH - 12;
+    s += `<text x="${L - 8}" y="${y + h / 2 + 4}" font-size="12" text-anchor="end" fill="#172033">${shortLabel(r)}</text>`;
+    for (const [k, n] of STAGES) {
+      const w = (W - L - R) * (r.stages[k] || 0) / max;
+      if (w > 0) s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${STAGE_HEX[k]}" stroke="#fff" stroke-width="1.5"><title>${n}: ${fmt(r.stages[k], 3)} s</title></rect>`;
+      x += w;
+    }
+  });
+  s += `</svg><div class="legend">` + STAGES.map(([k, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("") + `</div>`;
+  return s;
+}
+
+function renderCompare(rs) {
+  const ok = rs.filter(r => r.ok);
+  if (!ok.length) return;
+  $("cmp-time-chart").innerHTML = svgBars(ok.map(r => ({ label: shortLabel(r), value: r.time, color: COLORS[r.mode] })), { unit: " s" });
+  const sp = ok.filter(r => r.speedup);
+  if (sp.length) $("cmp-speed-chart").innerHTML = svgBars(sp.map(r => ({ label: shortLabel(r), value: r.speedup, color: COLORS[r.mode] })), { unit: "×", ideal: Math.max(...sp.map(r => r.cores)) });
+  $("cmp-table").innerHTML = resultsTable(rs);
+  $("cmp-stages").innerHTML = stageChart(rs);
+}
+
+async function startCompare() {
+  ["cmp-time-chart", "cmp-speed-chart", "cmp-table", "cmp-stages"].forEach(id => $(id).innerHTML = "<span class='empty'>Running…</span>");
+  const j = await startJob("compare", { size: +$("size").value, cores: +$("cmp-cores").value },
+    { log: $("cmp-log"), timer: $("cmp-timer"), step: $("cmp-step"), partial: j => renderCompare(j.results) }, "Comparing all modes");
+  if (j) renderCompare(j.results);
+}
+
+function lineChart(points, maxN) {
+  const W = 520, H = 300, L = 46, R = 18, T = 14, B = 40;
+  const ymax = Math.max(maxN, ...points.map(p => p.s)) * 1.1;
+  const X = n => L + (W - L - R) * (n - 1) / Math.max(1, maxN - 1);
+  const Y = v => T + (H - T - B) * (1 - v / ymax);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W * 1.25}px">`;
+  for (let i = 0; i <= 5; i++) { const v = ymax * i / 5; s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6ebf3"/><text x="${L - 6}" y="${Y(v) + 4}" font-size="11" fill="#5c677d" text-anchor="end">${v.toFixed(1)}</text>`; }
+  for (let n = 1; n <= maxN; n++) s += `<text x="${X(n)}" y="${H - B + 16}" font-size="11" fill="#5c677d" text-anchor="middle">${n}</text>`;
+  s += `<text x="${(L + W - R) / 2}" y="${H - 6}" font-size="12" fill="#5c677d" text-anchor="middle">number of workers</text>`;
+  s += `<text x="12" y="${(T + H - B) / 2}" font-size="12" fill="#5c677d" text-anchor="middle" transform="rotate(-90 12 ${(T + H - B) / 2})">speedup</text>`;
+  s += `<line x1="${X(1)}" y1="${Y(1)}" x2="${X(maxN)}" y2="${Y(maxN)}" stroke="#138a5b" stroke-width="2" stroke-dasharray="6 5"/><text x="${X(maxN) - 8}" y="${Y(maxN) + 16}" font-size="11" font-weight="700" fill="#138a5b" text-anchor="end">ideal</text>`;
+  if (points.length) {
+    const col = COLORS[points[0].mode];
+    s += `<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${points.map(p => X(p.n) + "," + Y(p.s)).join(" ")}"/>`;
+    points.forEach(p => s += `<circle cx="${X(p.n)}" cy="${Y(p.s)}" r="5" fill="${col}" stroke="#fff" stroke-width="2"><title>${p.n} workers: ${p.s.toFixed(2)}×</title></circle><text x="${X(p.n)}" y="${Y(p.s) - 10}" font-size="11" font-weight="700" text-anchor="middle">${p.s.toFixed(2)}×</text>`);
+  }
+  return s + `</svg>`;
+}
+
+function renderScaling(rs, maxN) {
+  const par = rs.filter(r => r.ok && r.mode !== "seq" && r.speedup);
+  if (!par.length) return;
+  $("sc-chart").innerHTML = lineChart(par.map(r => ({ n: r.cores, s: r.speedup, mode: r.mode })), maxN);
+  let h = `<table><tr><th class="num">Workers</th><th class="num">Time (s)</th><th class="num">Speedup</th><th class="num">Efficiency</th><th class="num">Karp–Flatt e</th><th>Output</th></tr>`;
+  const seq = rs.find(r => r.mode === "seq" && r.ok);
+  if (seq) h += `<tr><td class="num">seq</td><td class="num">${fmt(seq.time)}</td><td class="num">1.00×</td><td class="num">100%</td><td class="num">–</td><td><span class="pill muted">reference</span></td></tr>`;
+  for (const r of par) {
+    const p = r.cores, s = r.speedup;
+    const e = p > 1 ? ((1 / s - 1 / p) / (1 - 1 / p)) : null;
+    h += `<tr><td class="num">${p}</td><td class="num">${fmt(r.time)}</td><td class="num">${fmt(s)}×</td><td class="num">${fmt(r.efficiency, 0)}%</td><td class="num">${e === null ? "–" : e.toFixed(3)}</td><td><span class="pill ${r.identical === "IDENTICAL" ? "ok" : "bad"}">${r.identical}</span></td></tr>`;
+  }
+  $("sc-table").innerHTML = h + `</table><p class="muted" style="font-size:12px">Karp–Flatt e = estimated serial fraction. Small and steady means the code scales well; rising means overhead grows with more workers.</p>`;
+}
+
+async function startScaling() {
+  const maxN = +$("sc-max").value;
+  ["sc-chart", "sc-table"].forEach(id => $(id).innerHTML = "<span class='empty'>Running…</span>");
+  const j = await startJob("scaling", { size: +$("size").value, mode: $("sc-mode").value, max: maxN },
+    { log: $("sc-log"), timer: $("sc-timer"), step: $("sc-step"), partial: j => renderScaling(j.results, maxN) }, "Scaling study");
+  if (j) renderScaling(j.results, maxN);
+}
+
+function renderHistory() {
+  if (!RUNS.length) { $("history").innerHTML = "<span class='empty'>No runs yet.</span>"; return; }
+  let h = `<table><tr><th>#</th><th>Time</th><th>Image</th><th>Version</th><th class="num">Cores</th><th class="num">Seconds</th><th class="num">Speedup</th><th class="num">Efficiency</th><th class="num">Files</th><th>Output</th></tr>`;
+  for (const r of [...RUNS].reverse()) {
+    const c = r.identical === "IDENTICAL" ? "ok" : r.identical === "MISMATCH" ? "bad" : "muted";
+    h += `<tr><td>${r.run}</td><td>${r.time_of_day}</td><td>${r.size} MB</td><td>${r.label}</td><td class="num">${r.cores}</td><td class="num">${r.ok ? fmt(r.time) : "failed"}</td><td class="num">${r.speedup ? fmt(r.speedup) + "×" : "–"}</td><td class="num">${r.efficiency !== undefined ? fmt(r.efficiency, 0) + "%" : "–"}</td><td class="num">${r.files ?? "–"}</td><td><span class="pill ${c}">${r.identical || "–"}</span></td></tr>`;
+  }
+  $("history").innerHTML = h + `</table>`;
+}
+
+function openFiles(dir) { showTab("files"); $("files-run").value = dir; loadGallery(); }
+
+function loadFileRuns() {
+  const sel = $("files-run"), cur = sel.value;
+  const ok = [...RUNS].reverse().filter(r => r.ok);
+  sel.innerHTML = ok.length ? ok.map(r => `<option value="${r.outdir}">#${r.run} ${r.label} · ${r.size} MB</option>`).join("") : "<option value=''>no runs yet</option>";
+  if (cur && ok.some(r => r.outdir === cur)) sel.value = cur;
+  loadGallery();
+}
+
+async function loadGallery() {
+  const dir = $("files-run").value, t = $("files-type").value, max = +$("files-max").value;
+  if (!dir) { $("gallery").innerHTML = ""; $("files-summary").innerHTML = "<p class='empty'>Run any version first; its recovered files appear here.</p>"; return; }
+  const f = await api("/api/files?dir=" + encodeURIComponent(dir));
+  $("files-summary").innerHTML = `<p>${Object.entries(f).map(([k, v]) => `<b>${v.length}</b> ${k.toUpperCase()}`).join(" · ")} recovered in <code>${dir}</code></p>`;
+  const list = (f[t] || []).slice(0, max);
+  const img = ["jpg", "png", "gif"].includes(t);
+  $("gallery").innerHTML = list.map(n => {
+    const url = `/${dir}/${t}/${n}`;
+    const off = parseInt(n, 10);
+    return `<a href="${url}" target="_blank">${img ? `<img loading="lazy" src="${url}">` : `<div style="height:60px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#2f6fbf">${t.toUpperCase()}</div>`}<span>offset ${isNaN(off) ? n : off.toLocaleString()}</span></a>`;
+  }).join("") || "<p class='empty'>No files of this type.</p>";
+}
+
+async function refreshInfo() {
+  INFO = await api("/api/info");
+  $("machine").innerHTML = `<b>${INFO.host}</b><br>${INFO.cpu}<br>${INFO.cores} physical core${INFO.cores > 1 ? "s" : ""}, ${INFO.threads} hardware thread${INFO.threads > 1 ? "s" : ""}`;
+  const sel = $("size"), cur = sel.value;
+  sel.innerHTML = INFO.images.length ? INFO.images.map(s => `<option value="${s}">${s} MB (bench_${s}.dd)</option>`).join("") : "<option value=''>no image yet: create one →</option>";
+  if (cur && INFO.images.includes(+cur)) sel.value = cur;
+  else if (INFO.images.includes(1024)) sel.value = 1024;
+  if (!$("cmp-cores").options.length) {
+    $("cmp-cores").innerHTML = Array.from({ length: INFO.threads }, (_, i) => `<option ${i + 1 === INFO.threads ? "selected" : ""}>${i + 1}</option>`).join("");
+    $("sc-max").innerHTML = Array.from({ length: INFO.threads }, (_, i) => `<option ${i + 1 === INFO.threads ? "selected" : ""}>${i + 1}</option>`).join("");
+  }
+  const missing = Object.entries(INFO.binaries).filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length && !busy) { $("status").textContent = "Programs not built yet: open Build & tests"; $("status").classList.add("busy"); }
+}
+
+$("genbtn").onclick = async () => {
+  const s = +$("gensize").value;
+  if (!confirm(`Create a ${s} MB test disk image? It takes about ${Math.max(1, Math.round(s / 400))}–${Math.max(2, Math.round(s / 200))} minutes.`)) return;
+  showTab("tools");
+  await startJob("generate", { size: s }, { log: $("tools-log"), step: $("tools-step") }, "Creating image");
+  await refreshInfo();
+  $("size").value = s;
+};
+$("buildbtn").onclick = () => startJob("build", {}, { log: $("tools-log"), step: $("tools-step") }, "Building");
+$("testbtn").onclick = () => startJob("test", {}, { log: $("tools-log"), step: $("tools-step") }, "Running tests");
+$("cmpbtn").onclick = startCompare;
+$("scbtn").onclick = startScaling;
+$("size").onchange = () => { if (MODES[currentTab]) setupRun(currentTab); };
+["files-run", "files-type", "files-max"].forEach(id => $(id).onchange = loadGallery);
+document.querySelectorAll("nav a").forEach(a => a.onclick = () => showTab(a.dataset.tab));
+
+(async () => {
+  await refreshInfo();
+  RUNS = await api("/api/runs");
+  setInterval(pollCpu, 700);
+  pollCpu();
+})();
+</script>
+</body>
+</html>

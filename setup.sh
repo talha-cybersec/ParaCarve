@@ -22,13 +22,16 @@ make
 echo "== 3/4 Correctness tests (about 3-5 minutes)"
 make test
 
-echo "== 4/4 Preparing the 1 GB demo disk image (first time only, 1-3 minutes)"
+echo "== 4/4 Preparing the demo disk images, 256 MB and 1 GB (first time only, 1-4 minutes)"
 mkdir -p images
-if [ ! -f images/bench_1024.dd ]; then
-  python3 tools/imagegen/imagegen.py --size-mb 1024 --seed 1024 --frag-rate 0.2 \
-      --out images/bench_1024.dd --truth images/bench_1024.truth.json
-fi
+for SZ in 256 1024; do
+  if [ ! -f images/bench_${SZ}.dd ]; then
+    python3 tools/imagegen/imagegen.py --size-mb $SZ --seed $SZ --frag-rate 0.2 \
+        --out images/bench_${SZ}.dd --truth images/bench_${SZ}.truth.json
+  fi
+done
 
 echo
 echo "SETUP COMPLETE on $(lscpu 2> /dev/null | sed -n 's/^Model name: *//p' | head -1) ($(nproc) CPU threads)"
-echo "Start the live demo with:   bash bench/demo.sh"
+echo "Start the dashboard (GUI) with:   bash gui.sh"
+echo "Or the terminal demo with:        bash bench/demo.sh"

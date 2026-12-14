@@ -373,7 +373,7 @@ function renderResult(r) {
     <div class="kpi"><div class="k">Speedup</div><div class="v">${sp}</div><div class="n">${r.seq_time ? "sequential took " + fmt(r.seq_time) + " s" : "run Sequential first"}</div></div>
     <div class="kpi"><div class="k">Efficiency</div><div class="v">${r.efficiency !== undefined ? fmt(r.efficiency, 0) + "%" : "–"}</div><div class="n">speedup ÷ ${r.cores} core${r.cores > 1 ? "s" : ""}</div></div>
     <div class="kpi"><div class="k">Files recovered</div><div class="v">${r.files}</div><div class="n">${r.fragmented} were in two fragments</div></div>
-    <div class="kpi"><div class="k">Accuracy</div><div class="v">${a.precision !== undefined ? (100 * a.precision).toFixed(1) + "%" : "–"}</div><div class="n">${a.true_pos !== undefined ? `${a.true_pos}/${a.truth_files} found, ${a.false_pos} false` : ""}</div></div>
+    <div class="kpi"><div class="k">Precision / Recall</div><div class="v">${a.precision !== undefined ? (100 * a.precision).toFixed(0) + "% / " + (100 * a.recall).toFixed(0) + "%" : "–"}</div><div class="n">${a.true_pos !== undefined ? `${a.true_pos} of ${a.truth_files} real files found, ${a.false_pos} wrong` : ""}</div></div>
     <div class="kpi"><div class="k">Output vs. sequential</div><div class="v"><span class="pill ${idc}">${r.identical}</span></div><div class="n">same files, offsets and SHA-256</div></div>
   </div>`;
   if (r.comm_s !== undefined) h += `<p class="muted" style="margin:8px 0 0">MPI communication: ${fmt(r.comm_s, 3)} s (slowest process), ${r.comm_kib} KiB sent in total.</p>`;

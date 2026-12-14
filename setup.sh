@@ -10,7 +10,7 @@ SUDO=""
 [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 
 echo "== 1/4 Installing packages (needs internet, a few minutes)"
-$SUDO apt-get update
+$SUDO apt-get update || echo "(some package sources could not be updated; continuing)"
 $SUDO apt-get install -y build-essential git python3 python3-numpy python3-pil python3-reportlab \
     python3-matplotlib libopenmpi-dev openmpi-bin
 

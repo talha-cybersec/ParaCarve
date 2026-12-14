@@ -64,7 +64,7 @@ done
 
 if [ -x build/paracarve-mpi ] && command -v mpirun > /dev/null; then
   echo "[7] MPI and hybrid output identical to sequential"
-  export OMPI_MCA_mpi_yield_when_idle=1
+  export OMPI_MCA_mpi_yield_when_idle=1 OMPI_MCA_btl_vader_single_copy_mechanism=none
   [ "$(id -u)" = 0 ] && export OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
   for NP in 1 2 3 4; do
     rm -rf "$T/mpi_$NP"

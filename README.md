@@ -66,6 +66,13 @@ sudo apt install build-essential git python3 python3-numpy python3-pil python3-r
                  python3-matplotlib libopenmpi-dev openmpi-bin
 ```
 
+### 1b. Quick setup for the demo (one command)
+
+```bash
+bash setup.sh      # installs packages, builds, runs the tests, prepares the 1 GB demo image
+bash bench/demo.sh # live demonstration
+```
+
 ### 2. Build
 
 ```bash

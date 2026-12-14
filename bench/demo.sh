@@ -38,7 +38,7 @@ if [ ! -f "$IMG" ]; then
       --out "$IMG" --truth "images/bench_${SIZE}.truth.json"
 fi
 
-export OMPI_MCA_mpi_yield_when_idle=1
+export OMPI_MCA_mpi_yield_when_idle=1 OMPI_MCA_btl_vader_single_copy_mechanism=none
 [ "$(id -u)" = 0 ] && export OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
 MPIRUN="mpirun --oversubscribe --bind-to none"
 mkdir -p out bench/results

@@ -33,3 +33,4 @@ __pycache__/
 # generated test data
 tests/tmp/
 tools/imagegen/.pool/
+bench/results/gui_runs.csv

@@ -434,7 +434,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+    nums = [a for a in sys.argv[1:] if a.isdigit()]
+    port = int(nums[0]) if nums else 8080
     threading.Thread(target=cpu_sampler, daemon=True).start()
     server = None
     for p in range(port, port + 20):

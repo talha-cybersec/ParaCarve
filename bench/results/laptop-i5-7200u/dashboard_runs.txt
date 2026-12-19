@@ -1,0 +1,21 @@
+ParaCarve dashboard runs on the team laptop (Kali VM, Intel Core i5-7200U, 4 CPU threads)
+Recovered files written to the VM disk in every run; times include those writes.
+
+1024 MB image, session of 15 Dec 2026 (All runs page)
+#  Version                          Cores  Seconds  Speedup  Files  Output
+1  Sequential, 1 core                   1   109.51    1.00x   2515  reference
+2  OpenMP, 4 threads (dynamic)          4    98.71    1.11x   2515  IDENTICAL
+3  MPI, 4 processes (dynamic)           4    32.27    3.39x   2515  IDENTICAL
+4  Hybrid, 2 processes x 2 threads      4    47.99    2.28x   2515  IDENTICAL
+5  Sequential, 1 core                   1    49.12    1.00x   2515  reference
+6  OpenMP, 1 thread (dynamic)           1    51.01    0.96x   2515  IDENTICAL
+7  OpenMP, 2 threads (dynamic)          2    38.60    1.27x   2515  IDENTICAL
+8  OpenMP, 4 threads (dynamic)          4    23.10    2.13x   2515  IDENTICAL
+Accuracy in every run: precision 1.000, recall 1.000, 260/260 fragmented files.
+
+256 MB image, live demonstration (Compare page)
+Version                          Cores  Seconds  Speedup  Files  Precision  Recall  Output
+Sequential, 1 core                   1    10.93    1.00x    613      1.000   1.000  reference
+OpenMP, 4 threads (dynamic)          4     4.50    2.42x    613      1.000   1.000  IDENTICAL
+MPI, 4 processes (dynamic)           4     5.00    2.19x    613      1.000   1.000  IDENTICAL
+Hybrid, 2 processes x 2 threads      4     4.60    2.38x    613      1.000   1.000  IDENTICAL

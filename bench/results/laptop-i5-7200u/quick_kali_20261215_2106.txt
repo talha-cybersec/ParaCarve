@@ -1,0 +1,10 @@
+ParaCarve quick benchmark - kali - Intel(R) Core(TM) i5-7200U CPU @ 2.50GHz - 4 CPU threads - 1024 MB image
+(no recovered files written, image in memory)
+
+Version                            Workers  Time (s)  Speedup Efficiency  Output
+Sequential                               1     46.65    1.00x       100%  reference
+OpenMP, 2 threads                        2     22.64    2.06x       103%  IDENTICAL
+OpenMP, 4 threads                        4     15.48    3.01x        75%  IDENTICAL
+MPI, 2 processes                         2     26.65    1.75x        88%  IDENTICAL
+MPI, 4 processes                         4     20.21    2.31x        58%  IDENTICAL
+Hybrid, 2 processes x 2 threads          4     17.52    2.66x        67%  IDENTICAL
